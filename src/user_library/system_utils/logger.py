@@ -108,14 +108,15 @@ def setup_logger(name="GAIL", level=logging.INFO, log_dir="logs", console=True, 
         DEBUG(10) < VERBOSE(15) < FUTUREWARN(19) < INFO(20) < WARN(30) < ERROR(40)
 
     Log Level Routing:
-        Level        | Console | info.log | verbose.log | debug.log
-        -------------|---------|----------|-------------|----------
-        DEBUG (10)   |    -    |    -     |      -      |    ✓
-        VERBOSE (15) |    ✓    |    -     |      ✓      |    -
-        INFO (20)+   |    ✓    |    ✓     |      -      |    -
+        Level        | Console (default) | Console (--verbose) | info.log | verbose.log | debug.log
+        -------------|-------------------|---------------------|----------|-------------|----------
+        DEBUG (10)   |         -         |          -          |    -     |      -      |    ✓
+        VERBOSE (15) |         -         |          ✓          |    -     |      ✓      |    -
+        INFO (20)+   |         ✓         |          ✓          |    ✓     |      -      |    -
 
     VERBOSE is ideal for high-frequency per-iteration logs that need
     real-time monitoring but would clutter info.log for post-analysis.
+    Use set_verbose(True) or --verbose flag to enable console VERBOSE output.
 
     Args:
         name (str): Logger name (default: "GAIL")
@@ -150,11 +151,12 @@ def setup_logger(name="GAIL", level=logging.INFO, log_dir="logs", console=True, 
 
 
     """ Console Handler """
-    # Console handler - VERBOSE (15) and above (shows VERBOSE but not DEBUG)
+    # Console handler - INFO (20) by default (use set_verbose() to show VERBOSE)
     if console:
         console_handler = logging.StreamHandler(sys.stdout)
-        console_handler.setLevel(VERBOSE_LEVEL)
+        console_handler.setLevel(logging.INFO)
         console_handler.setFormatter(console_formatter)  # Use color formatter
+        console_handler._is_console = True  # Tag for set_verbose()
         logger.addHandler(console_handler)
 
 
@@ -396,6 +398,20 @@ setup_excepthook(_raw_logger)
 # Register atexit handler only in main process (not in child processes)
 if _is_main_process:
     atexit.register(logger.print_log_files)
+
+
+def set_verbose(enabled: bool = True):
+    """Enable/disable VERBOSE level console output.
+
+    Call after argparse to apply --verbose flag.
+
+    Args:
+        enabled: True = show VERBOSE on console, False = INFO only (default)
+    """
+    target_level = VERBOSE_LEVEL if enabled else logging.INFO
+    for handler in _raw_logger.handlers:
+        if getattr(handler, '_is_console', False):
+            handler.setLevel(target_level)
 
 
 """ Logger Access Function """
